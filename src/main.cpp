@@ -1,6 +1,8 @@
 #include <Geode/Geode.hpp>
+#include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/ui/Popup.hpp>
 #include <vector>
 #include <string>
 
@@ -33,6 +35,92 @@ public:
     }
 };
 
+class XaBotMenuPopup : public geode::Popup<> {
+protected:
+    ButtonSprite* m_modeSpr = nullptr;
+
+    bool setup() override {
+        this->setTitle("xaSilicate Menu");
+
+        auto winSize = m_mainLayer->getContentSize();
+        auto menu = CCMenu::create();
+        menu->setPosition({winSize.width / 2.f, winSize.height / 2.f});
+        m_mainLayer->addChild(menu);
+
+        std::string modeLabel = "Modo: " + SilicateEngine::get().getMode();
+        m_modeSpr = ButtonSprite::create(modeLabel.c_str(), 140, true, "bigFont.fnt", "GJ_button_01.png", 30.f, 0.5f);
+        auto modeBtn = CCMenuItemSpriteExtra::create(m_modeSpr, this, menu_selector(XaBotMenuPopup::onCycleMode));
+        modeBtn->setPosition({0.f, 45.f});
+        menu->addChild(modeBtn);
+
+        addToggle(menu, "Anti-Desync", "frame-fix", 0.f);
+        addToggle(menu, "Safe Mode", "safe-mode", -35.f);
+
+        auto clearSpr = ButtonSprite::create("Limpar Macro", 130, true, "bigFont.fnt", "GJ_button_06.png", 26.f, 0.45f);
+        auto clearBtn = CCMenuItemSpriteExtra::create(clearSpr, this, menu_selector(XaBotMenuPopup::onClearMacro));
+        clearBtn->setPosition({0.f, -72.f});
+        menu->addChild(clearBtn);
+
+        return true;
+    }
+
+    void addToggle(CCMenu* menu, const char* text, const char* key, float yPos) {
+        bool val = Mod::get()->getSettingValue<bool>(key);
+        auto toggler = CCMenuItemToggler::createWithStandardSprites(
+            this,
+            menu_selector(XaBotMenuPopup::onToggleSetting),
+            0.7f
+        );
+        toggler->toggle(val);
+        toggler->setPosition({-65.f, yPos});
+        toggler->setID(key);
+        menu->addChild(toggler);
+
+        auto label = CCLabelBMFont::create(text, "bigFont.fnt");
+        label->setScale(0.45f);
+        label->setAnchorPoint({0.f, 0.5f});
+        label->setPosition({-42.f, yPos});
+        menu->addChild(label);
+    }
+
+    void onToggleSetting(CCObject* sender) {
+        auto toggler = static_cast<CCMenuItemToggler*>(sender);
+        std::string key = toggler->getID();
+        Mod::get()->setSettingValue<bool>(key, !toggler->isToggled());
+    }
+
+    void onCycleMode(CCObject* sender) {
+        std::string current = SilicateEngine::get().getMode();
+        std::string next = "Record";
+        if (current == "Record") next = "Playback";
+        else if (current == "Playback") next = "Off";
+
+        Mod::get()->setSettingValue<std::string>("mode", next);
+
+        auto btn = static_cast<CCMenuItemSpriteExtra*>(sender);
+        std::string modeLabel = "Modo: " + next;
+        auto newSpr = ButtonSprite::create(modeLabel.c_str(), 140, true, "bigFont.fnt", "GJ_button_01.png", 30.f, 0.5f);
+        btn->setNormalImage(newSpr);
+    }
+
+    void onClearMacro(CCObject*) {
+        SilicateEngine::get().steps.clear();
+        SilicateEngine::get().playIndex = 0;
+        FLAlertLayer::create("xaSilicate", "Macro limpa com sucesso!", "OK")->show();
+    }
+
+public:
+    static XaBotMenuPopup* create() {
+        auto ret = new XaBotMenuPopup();
+        if (ret && ret->initAnchored(250.f, 215.f)) {
+            ret->autorelease();
+            return ret;
+        }
+        CC_SAFE_DELETE(ret);
+        return nullptr;
+    }
+};
+
 class $modify(SilicateBaseLayer, GJBaseGameLayer) {
     void handleButton(bool down, int button, bool isPlayer1) {
         GJBaseGameLayer::handleButton(down, button, isPlayer1);
@@ -56,6 +144,28 @@ class $modify(SilicateBaseLayer, GJBaseGameLayer) {
     }
 };
 
+class $modify(SilicateMenuLayer, MenuLayer) {
+    bool init() {
+        if (!MenuLayer::init()) return false;
+
+        auto winSize = CCDirector::sharedDirector()->getWinSize();
+        auto menu = CCMenu::create();
+        menu->setPosition({0.f, 0.f});
+        this->addChild(menu, 100);
+
+        auto spr = ButtonSprite::create("XA", 28, true, "bigFont.fnt", "GJ_button_01.png", 28.f, 0.55f);
+        auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(SilicateMenuLayer::onOpenPopup));
+        btn->setPosition({28.f, winSize.height / 2.f});
+        menu->addChild(btn);
+
+        return true;
+    }
+
+    void onOpenPopup(CCObject*) {
+        XaBotMenuPopup::create()->show();
+    }
+};
+
 class $modify(SilicatePlayLayer, PlayLayer) {
     void setupHasCompleted() {
         PlayLayer::setupHasCompleted();
@@ -74,25 +184,14 @@ class $modify(SilicatePlayLayer, PlayLayer) {
         menu->setPosition({0.f, 0.f});
         this->addChild(menu, 100);
 
-        std::string label = "Bot: " + eng.getMode();
-        auto spr = ButtonSprite::create(label.c_str(), 65, true, "bigFont.fnt", "GJ_button_01.png", 22.f, 0.4f);
-        auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(SilicatePlayLayer::onToggleBotMode));
-        btn->setPosition({48.f, winSize.height - 20.f});
+        auto spr = ButtonSprite::create("XA", 26, true, "bigFont.fnt", "GJ_button_01.png", 26.f, 0.5f);
+        auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(SilicatePlayLayer::onOpenPopup));
+        btn->setPosition({26.f, winSize.height / 2.f});
         menu->addChild(btn);
     }
 
-    void onToggleBotMode(CCObject* sender) {
-        std::string current = SilicateEngine::get().getMode();
-        std::string next = "Record";
-        if (current == "Record") next = "Playback";
-        else if (current == "Playback") next = "Off";
-
-        Mod::get()->setSettingValue<std::string>("mode", next);
-
-        auto btn = static_cast<CCMenuItemSpriteExtra*>(sender);
-        std::string label = "Bot: " + next;
-        auto newSpr = ButtonSprite::create(label.c_str(), 65, true, "bigFont.fnt", "GJ_button_01.png", 22.f, 0.4f);
-        btn->setNormalImage(newSpr);
+    void onOpenPopup(CCObject*) {
+        XaBotMenuPopup::create()->show();
     }
 
     void resetLevel() {
