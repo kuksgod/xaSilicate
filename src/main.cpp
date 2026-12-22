@@ -2,7 +2,6 @@
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PauseLayer.hpp>
-#include <matjson.hpp>
 #include <vector>
 #include <string>
 
@@ -16,6 +15,32 @@ struct MacroStep {
     float x;
     float y;
     double yVel;
+};
+
+template <>
+struct matjson::Serialize<MacroStep> {
+    static Result<MacroStep> fromJson(matjson::Value const& val) {
+        GEODE_UNWRAP_INTO(int f, val["f"].asInt());
+        GEODE_UNWRAP_INTO(bool d, val["d"].asBool());
+        GEODE_UNWRAP_INTO(int b, val["b"].asInt());
+        GEODE_UNWRAP_INTO(bool p1, val["p1"].asBool());
+        GEODE_UNWRAP_INTO(double x, val["x"].asDouble());
+        GEODE_UNWRAP_INTO(double y, val["y"].asDouble());
+        GEODE_UNWRAP_INTO(double yv, val["yv"].asDouble());
+        return Ok(MacroStep{f, d, b, p1, static_cast<float>(x), static_cast<float>(y), yv});
+    }
+
+    static matjson::Value toJson(MacroStep const& s) {
+        return matjson::makeObject({
+            {"f", s.frame},
+            {"d", s.down},
+            {"b", s.button},
+            {"p1", s.isPlayer1},
+            {"x", static_cast<double>(s.x)},
+            {"y", static_cast<double>(s.y)},
+            {"yv", s.yVel}
+        });
+    }
 };
 
 class SilicateEngine {
@@ -40,19 +65,7 @@ public:
 
     void saveMacro(int levelId) {
         if (levelId <= 0 || steps.empty()) return;
-        matjson::Value arr = matjson::Value::array();
-        for (const auto& s : steps) {
-            matjson::Value obj;
-            obj["f"] = s.frame;
-            obj["d"] = s.down;
-            obj["b"] = s.button;
-            obj["p1"] = s.isPlayer1;
-            obj["x"] = static_cast<double>(s.x);
-            obj["y"] = static_cast<double>(s.y);
-            obj["yv"] = s.yVel;
-            arr.push(obj);
-        }
-        (void)utils::file::writeString(getMacroPath(levelId), arr.dump());
+        (void)utils::file::writeToJson(getMacroPath(levelId), steps);
     }
 
     void loadMacro(int levelId) {
@@ -64,25 +77,9 @@ public:
         auto path = getMacroPath(levelId);
         if (!std::filesystem::exists(path)) return;
 
-        auto res = utils::file::readString(path);
-        if (!res) return;
-
-        auto parsed = matjson::parse(res.unwrap());
-        if (!parsed) return;
-
-        auto arr = parsed.unwrap();
-        if (!arr.isArray()) return;
-
-        for (const auto& item : arr) {
-            MacroStep s;
-            s.frame = item["f"].asInt().unwrapOr(0);
-            s.down = item["d"].asBool().unwrapOr(false);
-            s.button = item["b"].asInt().unwrapOr(1);
-            s.isPlayer1 = item["p1"].asBool().unwrapOr(true);
-            s.x = static_cast<float>(item["x"].asDouble().unwrapOr(0.0));
-            s.y = static_cast<float>(item["y"].asDouble().unwrapOr(0.0));
-            s.yVel = item["yv"].asDouble().unwrapOr(0.0);
-            steps.push_back(s);
+        auto res = utils::file::readFromJson<std::vector<MacroStep>>(path);
+        if (res) {
+            steps = res.unwrap();
         }
     }
 
@@ -121,17 +118,16 @@ class $modify(SilicatePlayLayer, PlayLayer) {
         std::vector<int> checkpointFrames;
     };
 
-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
-        if (!PlayLayer::init(level, useReplay, dontCreateObjects)) return false;
+    void setupHasCompleted() {
+        PlayLayer::setupHasCompleted();
 
         auto& eng = SilicateEngine::get();
-        int id = level ? level->m_levelID.value() : -1;
+        int id = m_level ? m_level->m_levelID.value() : -1;
         if (eng.loadedLevelId != id) {
             eng.loadMacro(id);
         }
         eng.currentFrame = 0;
         eng.playIndex = 0;
-        return true;
     }
 
     void storeCheckpoint(CheckpointObject* cp) {
