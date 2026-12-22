@@ -68,6 +68,31 @@ class $modify(SilicatePlayLayer, PlayLayer) {
         }
         eng.currentFrame = 0;
         eng.playIndex = 0;
+
+        auto winSize = CCDirector::sharedDirector()->getWinSize();
+        auto menu = CCMenu::create();
+        menu->setPosition({0.f, 0.f});
+        this->addChild(menu, 100);
+
+        std::string label = "Bot: " + eng.getMode();
+        auto spr = ButtonSprite::create(label.c_str(), 65, true, "bigFont.fnt", "GJ_button_01.png", 22.f, 0.4f);
+        auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(SilicatePlayLayer::onToggleBotMode));
+        btn->setPosition({48.f, winSize.height - 20.f});
+        menu->addChild(btn);
+    }
+
+    void onToggleBotMode(CCObject* sender) {
+        std::string current = SilicateEngine::get().getMode();
+        std::string next = "Record";
+        if (current == "Record") next = "Playback";
+        else if (current == "Playback") next = "Off";
+
+        Mod::get()->setSettingValue<std::string>("mode", next);
+
+        auto btn = static_cast<CCMenuItemSpriteExtra*>(sender);
+        std::string label = "Bot: " + next;
+        auto newSpr = ButtonSprite::create(label.c_str(), 65, true, "bigFont.fnt", "GJ_button_01.png", 22.f, 0.4f);
+        btn->setNormalImage(newSpr);
     }
 
     void resetLevel() {
