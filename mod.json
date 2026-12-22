@@ -1,0 +1,27 @@
+{
+  "geode": "6.1.0",
+  "gd": { "android": "2.2091" },
+  "version": "v1.0.0",
+  "id": "lucas2102lu.xasilicate",
+  "name": "xaSilicate",
+  "developer": "lucas2102lu",
+  "description": "Replay Bot estilo Silicate com precisao por frame, correcao de fisica e salvamento de macros.",
+  "settings": {
+    "mode": {
+      "name": "Modo do Bot",
+      "type": "string",
+      "default": "Off",
+      "one-of": ["Off", "Record", "Playback"]
+    },
+    "frame-fix": {
+      "name": "Correcao de Posicao (Anti-Desync)",
+      "type": "bool",
+      "default": true
+    },
+    "safe-mode": {
+      "name": "Safe Mode (Nao salva estrelas)",
+      "type": "bool",
+      "default": true
+    }
+  }
+}
