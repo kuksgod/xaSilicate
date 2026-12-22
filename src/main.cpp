@@ -2,7 +2,6 @@
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
-#include <Geode/ui/Popup.hpp>
 #include <vector>
 #include <string>
 
@@ -35,36 +34,51 @@ public:
     }
 };
 
-class XaBotMenuPopup : public geode::Popup<> {
+class XaBotMenuPopup : public FLAlertLayer {
 protected:
-    ButtonSprite* m_modeSpr = nullptr;
+    bool init() {
+        if (!FLAlertLayer::init(150)) return false;
 
-    bool setup() override {
-        this->setTitle("xaSilicate Menu");
+        auto winSize = CCDirector::sharedDirector()->getWinSize();
 
-        auto winSize = m_mainLayer->getContentSize();
-        auto menu = CCMenu::create();
-        menu->setPosition({winSize.width / 2.f, winSize.height / 2.f});
-        m_mainLayer->addChild(menu);
+        auto bg = CCScale9Sprite::create("GJ_square01.png");
+        bg->setContentSize({250.f, 215.f});
+        bg->setPosition({winSize.width / 2.f, winSize.height / 2.f});
+        m_mainLayer->addChild(bg);
+
+        auto title = CCLabelBMFont::create("xaSilicate Menu", "goldFont.fnt");
+        title->setScale(0.7f);
+        title->setPosition({winSize.width / 2.f, winSize.height / 2.f + 85.f});
+        m_mainLayer->addChild(title);
+
+        m_buttonMenu = CCMenu::create();
+        m_buttonMenu->setPosition({winSize.width / 2.f, winSize.height / 2.f});
+        m_mainLayer->addChild(m_buttonMenu);
+
+        auto closeSpr = CCSprite::createWithSpriteFrameName("GJ_closeBtn_001.png");
+        closeSpr->setScale(0.75f);
+        auto closeBtn = CCMenuItemSpriteExtra::create(closeSpr, this, menu_selector(XaBotMenuPopup::onClose));
+        closeBtn->setPosition({-115.f, 95.f});
+        m_buttonMenu->addChild(closeBtn);
 
         std::string modeLabel = "Modo: " + SilicateEngine::get().getMode();
-        m_modeSpr = ButtonSprite::create(modeLabel.c_str(), 140, true, "bigFont.fnt", "GJ_button_01.png", 30.f, 0.5f);
-        auto modeBtn = CCMenuItemSpriteExtra::create(m_modeSpr, this, menu_selector(XaBotMenuPopup::onCycleMode));
-        modeBtn->setPosition({0.f, 45.f});
-        menu->addChild(modeBtn);
+        auto modeSpr = ButtonSprite::create(modeLabel.c_str(), 140, true, "bigFont.fnt", "GJ_button_01.png", 30.f, 0.5f);
+        auto modeBtn = CCMenuItemSpriteExtra::create(modeSpr, this, menu_selector(XaBotMenuPopup::onCycleMode));
+        modeBtn->setPosition({0.f, 40.f});
+        m_buttonMenu->addChild(modeBtn);
 
-        addToggle(menu, "Anti-Desync", "frame-fix", 0.f);
-        addToggle(menu, "Safe Mode", "safe-mode", -35.f);
+        addToggle("Anti-Desync", "frame-fix", -5.f);
+        addToggle("Safe Mode", "safe-mode", -40.f);
 
         auto clearSpr = ButtonSprite::create("Limpar Macro", 130, true, "bigFont.fnt", "GJ_button_06.png", 26.f, 0.45f);
         auto clearBtn = CCMenuItemSpriteExtra::create(clearSpr, this, menu_selector(XaBotMenuPopup::onClearMacro));
-        clearBtn->setPosition({0.f, -72.f});
-        menu->addChild(clearBtn);
+        clearBtn->setPosition({0.f, -78.f});
+        m_buttonMenu->addChild(clearBtn);
 
         return true;
     }
 
-    void addToggle(CCMenu* menu, const char* text, const char* key, float yPos) {
+    void addToggle(const char* text, const char* key, float yPos) {
         bool val = Mod::get()->getSettingValue<bool>(key);
         auto toggler = CCMenuItemToggler::createWithStandardSprites(
             this,
@@ -74,13 +88,13 @@ protected:
         toggler->toggle(val);
         toggler->setPosition({-65.f, yPos});
         toggler->setID(key);
-        menu->addChild(toggler);
+        m_buttonMenu->addChild(toggler);
 
         auto label = CCLabelBMFont::create(text, "bigFont.fnt");
         label->setScale(0.45f);
         label->setAnchorPoint({0.f, 0.5f});
         label->setPosition({-42.f, yPos});
-        menu->addChild(label);
+        m_buttonMenu->addChild(label);
     }
 
     void onToggleSetting(CCObject* sender) {
@@ -109,10 +123,14 @@ protected:
         FLAlertLayer::create("xaSilicate", "Macro limpa com sucesso!", "OK")->show();
     }
 
+    void onClose(CCObject*) {
+        this->keyBackClicked();
+    }
+
 public:
     static XaBotMenuPopup* create() {
         auto ret = new XaBotMenuPopup();
-        if (ret && ret->initAnchored(250.f, 215.f)) {
+        if (ret && ret->init()) {
             ret->autorelease();
             return ret;
         }
@@ -162,7 +180,7 @@ class $modify(SilicateMenuLayer, MenuLayer) {
     }
 
     void onOpenPopup(CCObject*) {
-        XaBotMenuPopup::create()->show();
+        if (auto p = XaBotMenuPopup::create()) p->show();
     }
 };
 
@@ -191,7 +209,7 @@ class $modify(SilicatePlayLayer, PlayLayer) {
     }
 
     void onOpenPopup(CCObject*) {
-        XaBotMenuPopup::create()->show();
+        if (auto p = XaBotMenuPopup::create()) p->show();
     }
 
     void resetLevel() {
